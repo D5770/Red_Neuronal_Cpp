@@ -101,7 +101,7 @@ public:
 		}
 		return prediccion;
 	}
-	std::vector<std::vector<double>> entrenar(std::vector<double> prediccion){
+	std::vector<std::vector<double>> entrenar(std::vector<double> prediccion, std::vector<double> sesgos){
 		for(int i = 0; i < prediccion.size();i++){
 			std::vector<double> errores = {};
 			double error = 0;
@@ -120,11 +120,16 @@ public:
 					std::cout<<"Pedazo de down\n";
 					return -512;
 			}
+		std::vector<double> errorXderivada = {};
 		for(int i = 0; i < pre_derivada.size();i++){
-			
+			errorXderivada = errores[i] * pre_derivada[i];
 		}
 
-
+		// ACTUALIZAR SESGOS
+		double lr = 0.00001; // LEARNING RATE DE PRUEBA
+		for(int i = 0; i < sesgos.size();i++){
+			sesgos[i] -= lr * // delta[i] ESTO MAÑANA LO HAGO PORQUE NO TENGO TIEMPO AHORA XD
+		}
 		}
 
 

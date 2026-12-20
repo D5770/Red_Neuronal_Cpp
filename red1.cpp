@@ -1,10 +1,12 @@
 #include <iostream>
-#include <vetor>
+#include <vector>
 #include <string>
 #include <cstdint>
-uint64_t elevar(int a, int b){
-	for(int i = 0; i < b;i++){
-		a = a * a;
+uint64_t elevar(uint64_t a, int b){
+	uint64_t a2 = a;
+	if(b <= 0) return 1;
+	for(int i = 0; i < b - 1;i++){
+		a = a * a2;
 	}
 	return a;
 }
@@ -12,9 +14,10 @@ uint64_t x = 0;
 double radom(float min, float max,uint64_t semilla){
 	uint64_t a = 1103515245;
 	uint64_t c = 12345;
+	static uint64_t m = 0;
 	static int ini = 0;
 	if(!ini){
-		uint64_t m = elevar(2,32);
+		m = elevar(2,32);
 		x = semilla;
 		ini = 1;
 	}
@@ -35,6 +38,7 @@ std::vector<std::vector<double>> colocar_pesos_random(int fil, int col){ // fil 
 
 class network{
 private:
+	std::vector<std::vector<std::vector<double>>> p_capas;
 	int c_capas;
 	int c_pesos;
 	int c_neuro;
@@ -44,34 +48,96 @@ private:
 public:
 	network(int c_c,int c_p, int c_n,std::string func, std::vector<double> x,std::vector<double> s){
 		c_capas = c_c;c_pesos = c_p;c_neuro = c_n;funcion = func;entradas = x, salidas = s;
+		p_capas = agregar();
 	}
 	// FORMULA DE PROCESAR = W * X + S
-	// #######- FUNCIONES -####### \\
+	// #######- FUNCIONES -####### 
+
+	std::vector<std::vector<std::vector<double>>> agregar(){
+		std::vector<std::vector<std::vector<double>>> p_capas = {}; // CAPAS CON PESOS
+		for(int i = 0; i < c_capas;i++){
+			std::vector<std::vector<double>> pesos_colocados = colocar_pesos_random(c_neuro,c_pesos);
+			p_capas.push_back(pesos_colocados);
+		}
+		return p_capas;
+	}
+
 	std::vector<double> procesar(std::vector<double> sesgos){
-		std::vector<std::vector<double>> pesos_colocados = colocar_pesos_random(c_neuro,c_pesos);
 		std::vector<double> final  = {};
 		double actual = 0;
-		for(int f = 0; f < c_neuro;f++){
-			for(int c = 0; c < c_pesos; c++){
-				actual += pesos_colocados[f][c] * entradas[f];
+		for(int cc = 0; cc < c_capas;cc++){
+			for(int f = 0; f < c_neuro;f++){
+				for(int c = 0; c < c_pesos; c++){
+					actual += p_capas[cc][f][c] * entradas[c];
+				}
+				actual+=sesgos[f];
+				final.push_back(actual);
 			}
-			actual+=sesgos[f];
-			final.push_back(actual);
 		}
 		return final;
 	}
 
-	// ############ FUNCIONES DE ACTIVACIÓN ############# \\
+	// ############ FUNCIONES DE ACTIVACIÓN #############
 	std::vector<double> relu(std::vector<double> entry){
 		for(size_t i = 0; i < entry.size();i++){
-			if(entry[i] > 0){
+			if(entry[i] < 0){
 				entry[i] = 0;
 			}
 		}
 		return entry;
 	}
+	// ############### DERIVADAS ###################
+	std::vector<double> relu_derivada(std::vector<double> prediccion){
+		for(int i = 0; i < prediccion.size();i++){
+			if(prediccion[i] <= 0){
+				prediccion[i] = 0;
+			}else if(prediccion[i] > 0) prediccion[i] = 1;
+		}
+		return prediccion;
+	}
+	std::vector<double> none_derivada(std::vector<double> prediccion){
+		for(int i = 0; i < prediccion.size();i++){
+			prediccion[i] = 1;
+		}
+		return prediccion;
+	}
+	std::vector<std::vector<double>> entrenar(std::vector<double> prediccion){
+		for(int i = 0; i < prediccion.size();i++){
+			std::vector<double> errores = {};
+			double error = 0;
+				error = salidas[i] - prediccion[i];
+				errores.push_back(error);
+			}
+			std::vector<double> pre_derivada = {};
+			switch (funcion) {
+				case "ReLU":
+					pre_derivada = relu_derivada(prediccion);
+					break;
+				case "NONE":
+					pre_derivada = none_derivada(prediccion);
+					break;
+				default:
+					std::cout<<"Pedazo de down\n";
+					return -512;
+			}
+		for(int i = 0; i < pre_derivada.size();i++){
+			
+		}
+
+
+		}
+
+
 };
 int main(){
-
-
+	std::vector<double> x = {-40.0, -10.0, 0.0, 10.0, 20.0, 25.0, 30.0, 37.0, 50.0, 100.0};
+	std::vector<double> s = {-40.0, 14.0, 32.0, 50.0, 68.0, 77.0, 86.0, 98.6, 122.0, 212.0};
+	network red(1,1,10,"ReLU",x,s);
+	std::vector<double> sesgos = {0.32};
+	std::vector<double> procesada = red.procesar(sesgos);
+	for(int i = 0;i < procesada.size();i++){
+		std::cout<<procesada[i]<<"\n";
+//		std::cout<<procesada.size()<<"\n";
+	}
+	return 0;
 }

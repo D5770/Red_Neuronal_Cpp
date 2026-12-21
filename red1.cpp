@@ -2,6 +2,13 @@
 #include <vector>
 #include <string>
 #include <cstdint>
+double sum(std::vector<double> prop){
+	double result = 0;
+	for(int i = 0; i < prop.size();i++){
+		result += prop[i];
+	}
+	return result;
+}
 uint64_t elevar(uint64_t a, int b){
 	uint64_t a2 = a;
 	if(b <= 0) return 1;
@@ -101,38 +108,61 @@ public:
 		}
 		return prediccion;
 	}
+
+	// ######################### ENTRENAR #####################
 	std::vector<std::vector<double>> entrenar(std::vector<double> prediccion, std::vector<double> sesgos){
+		// ### CALCULAR ERROR ### //
 		for(int i = 0; i < prediccion.size();i++){
 			std::vector<double> errores = {};
-			double error = 0;
-				error = salidas[i] - prediccion[i];
+				double error = prediccion[i] - salidas[i];
 				errores.push_back(error);
 			}
-			std::vector<double> pre_derivada = {};
-			switch (funcion) {
-				case "ReLU":
-					pre_derivada = relu_derivada(prediccion);
-					break;
-				case "NONE":
-					pre_derivada = none_derivada(prediccion);
-					break;
-				default:
-					std::cout<<"Pedazo de down\n";
-					return -512;
+
+		// ### DERIVADA ### //
+		std::vector<double> pre_derivada = {};
+		switch (funcion) {
+			case "ReLU":
+				pre_derivada = relu_derivada(prediccion);
+				break;
+			case "NONE":
+				pre_derivada = none_derivada(prediccion);
+				break;
+			default:
+				std::cout<<"Pedazo de down\n";
+				return -512;
+		}
+		// ### CONSEGUÍR EL 'DELTA' DE LA SALIDA ### //
+		double delta_salida = errores[errores.size() - 1] * pre_derivada[pre_derivada.size() - 1]
+		// ### DELTA OCULTAS ### //
+		// AQUI USAREMOS  P_CAPAS
+		double actual = 0;
+		std::vector<double> sumado = {};
+		std::vector<double> pre_suma = {};
+		for(int cc = p_capas.size() - 2; cc > 0;cc--){
+			for(int f = c_neuronas.size() - 1; f > 0;f--){
+				for(int c = c_pesos.size - 1; c > 0;c--){
+					double error_prop;
+					if(cc == p_capas - 1)
+						error_prop = p_capas[cc][f][c] * delta_salida;
+						pre_suma.push_back(error_prop);
+					error_prop = p_capas[cc][f][c] * pre_suma[cc-1];
+					pre_suma.push_back(error_prop);
+				}
 			}
-		std::vector<double> errorXderivada = {};
-		for(int i = 0; i < pre_derivada.size();i++){
-			errorXderivada = errores[i] * pre_derivada[i];
+			actual = sum(pre_suma);
+			sumado.push_back(actual);
+			pre_suma.clear();
 		}
 
 		// ACTUALIZAR SESGOS
-		double lr = 0.00001; // LEARNING RATE DE PRUEBA
+		double lr = 0.00001; // LEARNING RATE DE PRUEBA (DESPUES HARÉ QUE SE PUEDA ELEGIR)
+
+
 		for(int i = 0; i < sesgos.size();i++){
-			sesgos[i] -= lr * // delta[i] ESTO MAÑANA LO HAGO PORQUE NO TENGO TIEMPO AHORA XD
-		}
+			sesgos[i] -= lr * delta_ocultas[i + 1];
 		}
 
-
+	}
 };
 int main(){
 	std::vector<double> x = {-40.0, -10.0, 0.0, 10.0, 20.0, 25.0, 30.0, 37.0, 50.0, 100.0};

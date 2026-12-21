@@ -2,10 +2,20 @@
 #include <vector>
 #include <string>
 #include <cstdint>
-double sum(std::vector<double> prop){
+#include <type_traits>
+template <typename T>
+double sum(const T& prop){
 	double result = 0;
-	for(int i = 0; i < prop.size();i++){
-		result += prop[i];
+	if constexpr(std::is_same_v<T, std::vector<std::vector<double>>>){
+		for(std::size_t f = 0; f < prop.size();f++){
+			for(std::size_t c = 0; c < prop[f].size();c++){
+				result += prop[f][c];
+			}
+		}
+	}else if constexpr(std::is_same_v<T, std::vector<double>>){
+		for(std::size_t i = 0; i < prop.size();i++){
+			result += prop[i];
+		}
 	}
 	return result;
 }
@@ -110,7 +120,7 @@ public:
 	}
 
 	// ######################### ENTRENAR #####################
-	std::vector<std::vector<double>> entrenar(std::vector<double> prediccion, std::vector<double> sesgos){
+	void entrenar(std::vector<double> prediccion, std::vector<double> sesgos){
 		// ### CALCULAR ERROR ### //
 		for(int i = 0; i < prediccion.size();i++){
 			std::vector<double> errores = {};
@@ -137,7 +147,7 @@ public:
 		// AQUI USAREMOS  P_CAPAS
 		double actual = 0;
 		std::vector<double> sumado = {};
-		std::vector<double> pre_suma = {};
+		std::vector<std::vector<double>> pre_suma = {};
 		for(int cc = p_capas.size() - 2; cc > 0;cc--){
 			for(int f = c_neuronas.size() - 1; f > 0;f--){
 				for(int c = c_pesos.size - 1; c > 0;c--){
@@ -145,7 +155,7 @@ public:
 					if(cc == p_capas - 1)
 						error_prop = p_capas[cc][f][c] * delta_salida;
 						pre_suma.push_back(error_prop);
-					error_prop = p_capas[cc][f][c] * pre_suma[cc-1];
+					error_prop = p_capas[cc][f][c] * pre_suma[cc-1][c];
 					pre_suma.push_back(error_prop);
 				}
 			}
@@ -156,18 +166,32 @@ public:
 
 		// ACTUALIZAR SESGOS
 		double lr = 0.00001; // LEARNING RATE DE PRUEBA (DESPUES HARÉ QUE SE PUEDA ELEGIR)
-
+		double suma_deltas = sum(sumado);
 
 		for(int i = 0; i < sesgos.size();i++){
-			sesgos[i] -= lr * delta_ocultas[i + 1];
+			sesgos[i] -= (lr * sumado);
 		}
-
+		// ACTUALIZAR PESOS GGS
+		std::vector<double> deltas = sumado;
+		deltas.push_back(delta_salidas);
+		for(int cc = 0; cc < p_capas.size();cc++){
+			for(int f = 0; f < c_neuro;f++){
+				sesgos[f] -= (lr * sumado);
+				for(int c = 0; c < c_pesos;c++){
+					if(cc == 0){
+						p_capas[cc][f][c] = p_capas[cc][f][c] - (lr * deltas[c] * entradas[c]);
+					}else if(cc > 0){
+						p_capas[cc][f][c] = p_capas[cc][f][c] - (lr * deltas[c] * prediccion[c]);
+					}
+				}
+			}
+		}
 	}
 };
 int main(){
 	std::vector<double> x = {-40.0, -10.0, 0.0, 10.0, 20.0, 25.0, 30.0, 37.0, 50.0, 100.0};
 	std::vector<double> s = {-40.0, 14.0, 32.0, 50.0, 68.0, 77.0, 86.0, 98.6, 122.0, 212.0};
-	network red(1,1,10,"ReLU",x,s);
+	network red(1,1,10,"NONE",x,s);
 	std::vector<double> sesgos = {0.32};
 	std::vector<double> procesada = red.procesar(sesgos);
 	for(int i = 0;i < procesada.size();i++){

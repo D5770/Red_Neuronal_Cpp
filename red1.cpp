@@ -62,13 +62,14 @@ private:
 	std::string funcion;
 	std::vector<double> entradas;
 	std::vector<double> salidas;
+	std::vector<double> sesgos;
 public:
-	network(int c_c,int c_p, int c_n,std::string func, std::vector<double> x,std::vector<double> s){
-		c_capas = c_c;c_pesos = c_p;c_neuro = c_n;funcion = func;entradas = x, salidas = s;
-		p_capas = agregar();
+	network(int c_c,int c_p, int c_n,std::string func, std::vector<double> x,std::vector<double> s, std::vector<double> ses){
+		c_capas = c_c; c_pesos = c_p; c_neuro = c_n; funcion = func; entradas = x; salidas = s;
+		p_capas = agregar();sesgos = ses;
 	}
 	// FORMULA DE PROCESAR = W * X + S
-	// #######- FUNCIONES -####### 
+	// #######- FUNCIONES -#######
 
 	std::vector<std::vector<std::vector<double>>> agregar(){
 		std::vector<std::vector<std::vector<double>>> p_capas = {}; // CAPAS CON PESOS
@@ -79,26 +80,35 @@ public:
 		return p_capas;
 	}
 
-	std::vector<double> procesar(std::vector<double> sesgos){
+	std::vector<double> procesar(){
+		std::vector<double> salida_actual = entradas;
 		std::vector<double> final  = {};
-		double actual = 0;
 		for(int cc = 0; cc < c_capas;cc++){
+			double actual = 0;
 			for(int f = 0; f < c_neuro;f++){
 				for(int c = 0; c < c_pesos; c++){
-					actual += p_capas[cc][f][c] * entradas[c];
+					actual += p_capas[cc][f][c] * salida_actual[c];
 				}
-				actual+=sesgos[f];
+				actual+=sesgos[cc];
+				if(funcion == "ReLU"){actual = relu(actual);}
 				final.push_back(actual);
 			}
+		salida_actual = final;
 		}
 		return final;
 	}
-
 	// ############ FUNCIONES DE ACTIVACIÓN #############
-	std::vector<double> relu(std::vector<double> entry){
-		for(size_t i = 0; i < entry.size();i++){
-			if(entry[i] < 0){
-				entry[i] = 0;
+	template <typename T>
+	T relu(T entry){ // entry
+		if constexpr(std::is_same_v<T, std::vector<double>>){
+			for(size_t i = 0; i < entry.size();i++){
+				if(entry[i] < 0){
+					entry[i] = 0;
+				}
+			}
+		}else if constexpr(std::is_same_v<T, double>){
+			if(entry <= 0){
+				entry = 0;
 			}
 		}
 		return entry;
@@ -120,7 +130,7 @@ public:
 	}
 
 	// ######################### ENTRENAR #####################
-	void entrenar(std::vector<double> prediccion, std::vector<double> sesgos){
+	void entrenar(std::vector<double> prediccion){
 		// ### CALCULAR ERROR ### //
 		std::vector<double> errores = {};
 		for(int i = 0; i < prediccion.size();i++){
@@ -135,64 +145,78 @@ public:
 		}else if(funcion == "NONE"){
 				pre_derivada = none_derivada(prediccion);
 		}else{std::cout<<"Down\n";}
+
+// SECCION DE DELTAS
+
 		// ### CONSEGUÍR EL 'DELTA' DE LA SALIDA ### //
-		double delta_salida = errores[errores.size() - 1] * pre_derivada[pre_derivada.size() - 1];
+		std::vector<double> delta_salida = {};
+		for(int i = 0; i < c_neuro;i++){
+			double d = (prediccion[i] - salidas[i]) * pre_derivada[i];
+			delta_salida.push_back(d);
+		}
+		//double delta_salida = errores[errores.size() - 1] * pre_derivada[pre_derivada.size() - 1];
 		// ### DELTA OCULTAS ### //
 		// AQUI USAREMOS  P_CAPAS
 		double actual = 0;
+		std::vector<double> delta_siguiente = delta_salida;
 		std::vector<double> sumado = {};
 		std::vector<double> pre_suma = {};
-		for(int cc = p_capas.size() - 2; cc > 0;cc--){
-			for(int f = c_neuro; f > 0;f--){
-				for(int c = c_pesos; c > 0;c--){
-					double error_prop;
-					if(cc == p_capas.size() - 1)
-						error_prop = p_capas[cc][f][c] * delta_salida;
-						pre_suma.push_back(error_prop);
-					error_prop = p_capas[cc][f][c] * pre_suma[cc-1];
+		for(int cc = p_capas.size() - 2; cc >= 0;cc--){
+			sumado.clear();
+			for(int f = c_neuro - 1; f >= 0;f--){
+				for(int c = delta_siguiente.size() - 1;c >= 0;c--){
+					double error_prop = 0.0;
+					error_prop = p_capas[cc + 1][c][f] * delta_siguiente[c];
 					pre_suma.push_back(error_prop);
 				}
+				actual = sum(pre_suma) * pre_derivada[f];
+				sumado.push_back(actual);
+				pre_suma.clear();
 			}
-			actual = sum(pre_suma);
-			sumado.push_back(actual);
-			pre_suma.clear();
+			delta_siguiente = sumado;
 		}
-
+		std::vector<double> deltas = sumado;
+		deltas.insert(deltas.end(), delta_salida.begin(),delta_salida.end());
 		// ACTUALIZAR SESGOS
 		double lr = 0.00001; // LEARNING RATE DE PRUEBA (DESPUES HARÉ QUE SE PUEDA ELEGIR)
 		double suma_deltas = sum(sumado);
-/*
-		for(int i = 0; i < sesgos.size();i++){
-			sesgos[i] -= (lr * sumado);
-		}
-*/
 
 		// ACTUALIZAR PESOS GGS
-		std::vector<double> deltas = sumado;
-		deltas.push_back(delta_salida);
-		for(int cc = 0; cc < p_capas.size();cc++){
-			for(int f = 0; f < c_neuro;f++){
-				sesgos[f] -= (lr * sumado[f]);
-				for(int c = 0; c < c_pesos;c++){
+		int idx_delta = 0;
+		for(int cc = 0; cc < (int)p_capas.size();cc++){
+			double suma_delta_capa = 0.0;
+			for(int f = 0; f < (int)p_capas[cc].size();f++){
+				double d_actual = deltas[idx_delta++];
+				suma_delta_capa += d_actual;
+				for(int c = 0; c < (int)p_capas[cc][f].size();c++){
 					if(cc == 0){
-						p_capas[cc][f][c] = p_capas[cc][f][c] - (lr * deltas[c] * entradas[c]);
-					}else if(cc > 0){
-						p_capas[cc][f][c] = p_capas[cc][f][c] - (lr * deltas[c] * prediccion[c]);
+						p_capas[cc][f][c] -= (lr * d_actual * entradas[c]);
+					}else{
+						p_capas[cc][f][c] -= (lr * d_actual * prediccion[c]);
 					}
 				}
 			}
+			sesgos[cc] -= (lr * suma_delta_capa);
 		}
 	}
 };
 int main(){
 	std::vector<double> x = {-40.0, -10.0, 0.0, 10.0, 20.0, 25.0, 30.0, 37.0, 50.0, 100.0};
 	std::vector<double> s = {-40.0, 14.0, 32.0, 50.0, 68.0, 77.0, 86.0, 98.6, 122.0, 212.0};
-	network red(1,1,10,"NONE",x,s);
 	std::vector<double> sesgos = {0.32};
-	std::vector<double> procesada = red.procesar(sesgos);
+	network red(1,1,10,"NONE",x,s,sesgos);
+	std::vector<double> procesada = red.procesar();
 	//std::vector<>
-	
-
+	std::cout<<"SIN ENTRENAR\n";
+	for(int i = 0; i < procesada.size();i++){
+		std::cout<<procesada[i]<<"\n";
+	}
+	int epocas = 3000;
+	for(int z = 0; z < epocas; z++){
+		red.entrenar(procesada);
+		procesada = red.procesar();
+	}
+	std::cout<<"ENTRENADA\n";
 	for(int i = 0;i < procesada.size();i++){
 		std::cout<<procesada[i]<<"\n";
 //		std::cout<<procesada.size()<<"\n";

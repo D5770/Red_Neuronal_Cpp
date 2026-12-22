@@ -122,40 +122,34 @@ public:
 	// ######################### ENTRENAR #####################
 	void entrenar(std::vector<double> prediccion, std::vector<double> sesgos){
 		// ### CALCULAR ERROR ### //
+		std::vector<double> errores = {};
 		for(int i = 0; i < prediccion.size();i++){
-			std::vector<double> errores = {};
 				double error = prediccion[i] - salidas[i];
 				errores.push_back(error);
 			}
 
 		// ### DERIVADA ### //
 		std::vector<double> pre_derivada = {};
-		switch (funcion) {
-			case "ReLU":
-				pre_derivada = relu_derivada(prediccion);
-				break;
-			case "NONE":
+		if(funcion == "ReLU"){
+			pre_derivada = relu_derivada(prediccion);
+		}else if(funcion == "NONE"){
 				pre_derivada = none_derivada(prediccion);
-				break;
-			default:
-				std::cout<<"Pedazo de down\n";
-				return -512;
-		}
+		}else{std::cout<<"Down\n";}
 		// ### CONSEGUÍR EL 'DELTA' DE LA SALIDA ### //
-		double delta_salida = errores[errores.size() - 1] * pre_derivada[pre_derivada.size() - 1]
+		double delta_salida = errores[errores.size() - 1] * pre_derivada[pre_derivada.size() - 1];
 		// ### DELTA OCULTAS ### //
 		// AQUI USAREMOS  P_CAPAS
 		double actual = 0;
 		std::vector<double> sumado = {};
-		std::vector<std::vector<double>> pre_suma = {};
+		std::vector<double> pre_suma = {};
 		for(int cc = p_capas.size() - 2; cc > 0;cc--){
-			for(int f = c_neuronas.size() - 1; f > 0;f--){
-				for(int c = c_pesos.size - 1; c > 0;c--){
+			for(int f = c_neuro; f > 0;f--){
+				for(int c = c_pesos; c > 0;c--){
 					double error_prop;
-					if(cc == p_capas - 1)
+					if(cc == p_capas.size() - 1)
 						error_prop = p_capas[cc][f][c] * delta_salida;
 						pre_suma.push_back(error_prop);
-					error_prop = p_capas[cc][f][c] * pre_suma[cc-1][c];
+					error_prop = p_capas[cc][f][c] * pre_suma[cc-1];
 					pre_suma.push_back(error_prop);
 				}
 			}
@@ -175,10 +169,10 @@ public:
 
 		// ACTUALIZAR PESOS GGS
 		std::vector<double> deltas = sumado;
-		deltas.push_back(delta_salidas);
+		deltas.push_back(delta_salida);
 		for(int cc = 0; cc < p_capas.size();cc++){
 			for(int f = 0; f < c_neuro;f++){
-				sesgos[f] -= (lr * sumado);
+				sesgos[f] -= (lr * sumado[f]);
 				for(int c = 0; c < c_pesos;c++){
 					if(cc == 0){
 						p_capas[cc][f][c] = p_capas[cc][f][c] - (lr * deltas[c] * entradas[c]);
@@ -188,9 +182,6 @@ public:
 				}
 			}
 		}
-
-
-
 	}
 };
 int main(){
@@ -199,6 +190,9 @@ int main(){
 	network red(1,1,10,"NONE",x,s);
 	std::vector<double> sesgos = {0.32};
 	std::vector<double> procesada = red.procesar(sesgos);
+	//std::vector<>
+	
+
 	for(int i = 0;i < procesada.size();i++){
 		std::cout<<procesada[i]<<"\n";
 //		std::cout<<procesada.size()<<"\n";

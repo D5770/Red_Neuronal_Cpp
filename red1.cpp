@@ -167,10 +167,12 @@ public:
 		// ACTUALIZAR SESGOS
 		double lr = 0.00001; // LEARNING RATE DE PRUEBA (DESPUES HARÉ QUE SE PUEDA ELEGIR)
 		double suma_deltas = sum(sumado);
-
+/*
 		for(int i = 0; i < sesgos.size();i++){
 			sesgos[i] -= (lr * sumado);
 		}
+*/
+
 		// ACTUALIZAR PESOS GGS
 		std::vector<double> deltas = sumado;
 		deltas.push_back(delta_salidas);
@@ -186,6 +188,9 @@ public:
 				}
 			}
 		}
+
+
+
 	}
 };
 int main(){
